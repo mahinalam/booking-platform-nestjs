@@ -4,16 +4,20 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { CreateUserDto } from '../users/dto/create-user-dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { LoginDto } from './dto/login-dto';
+import { SignupDto } from './dto/signup-dto';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private jwtService: JwtService,
+  ) {}
 
-  async createUser(payload: CreateUserDto) {
+  async signup(payload: SignupDto) {
     // check is user exists
     const user = await this.prisma.user.findUnique({
       where: { email: payload.email },
@@ -36,7 +40,7 @@ export class AuthService {
     });
   }
 
-  async login(payload: LoginDto) {
+  async login(payload: LoginDto): Promise<{ access_token: string }> {
     // check is user exists
     const user = await this.prisma.user.findUnique({
       where: { email: payload.email },
@@ -50,7 +54,10 @@ export class AuthService {
       throw new UnauthorizedException('Crdentials not correct!');
     }
 
-    const { password, ...safeUser } = user;
-    return safeUser;
+    const jwtPayload = { email: user.email, role: user.role };
+
+    return {
+      access_token: await this.jwtService.signAsync(jwtPayload),
+    };
   }
 }
